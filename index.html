@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clash Royale Clone</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #1a1a2e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      color: #fff;
+    }
+    #app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    h1 { font-size: 1.8rem; color: #ffd700; text-shadow: 0 0 10px #ffa500; }
+    #status {
+      font-size: 1rem;
+      color: #aaa;
+      min-height: 1.4em;
+    }
+    #canvas-container {
+      position: relative;
+      border: 3px solid #ffd700;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 0 30px rgba(255,215,0,0.3);
+    }
+    canvas { display: block; }
+    #ui-canvas {
+      position: absolute;
+      top: 0; left: 0;
+      pointer-events: none;
+    }
+    #controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    button {
+      padding: 10px 22px;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    #btn-connect    { background: #4caf50; color: #fff; }
+    #btn-matchmake  { background: #2196f3; color: #fff; }
+    #btn-forfeit    { background: #f44336; color: #fff; }
+    #btn-deploy     { background: #ff9800; color: #fff; }
+    #message-log {
+      width: 540px;
+      max-height: 120px;
+      overflow-y: auto;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 0.78rem;
+      color: #ccc;
+    }
+    #message-log p { margin: 2px 0; }
+    #message-log p.error { color: #ff6b6b; }
+    #message-log p.warn  { color: #ffd93d; }
+    #message-log p.info  { color: #6bcb77; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <h1>⚔️ Clash Royale Clone</h1>
+    <div id="status">Not connected</div>
+    <div id="canvas-container">
+      <canvas id="game-canvas" width="540" height="480"></canvas>
+      <canvas id="ui-canvas"   width="540" height="480"></canvas>
+    </div>
+    <div id="controls">
+      <button id="btn-connect">Connect</button>
+      <button id="btn-matchmake" disabled>Find Match</button>
+      <button id="btn-deploy"    disabled>Deploy Knight (3💧)</button>
+      <button id="btn-forfeit"   disabled>Forfeit</button>
+    </div>
+    <div id="message-log"></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

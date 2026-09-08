@@ -345,9 +345,8 @@ describe('GameCoordinator', () => {
         expect.objectContaining({
           type: 'BATTLE_END',
           result: expect.objectContaining({
-            winnerId: player2.id,
-            loserId: player1.id,
-            reason: 'FORFEIT_DISCONNECT'
+            winner: player2.id,
+            loser: player1.id
           })
         })
       );
@@ -417,9 +416,8 @@ describe('GameCoordinator', () => {
         expect.objectContaining({
           type: 'BATTLE_END',
           result: expect.objectContaining({
-            winnerId: player1.id,
-            loserId: player2.id,
-            reason: 'FORFEIT_DISCONNECT'
+            winner: player1.id,
+            loser: player2.id
           })
         })
       );

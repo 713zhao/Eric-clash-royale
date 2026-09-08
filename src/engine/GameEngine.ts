@@ -10,7 +10,7 @@
 import { BattleSimulator, BattleConfig } from '../battle/BattleSimulator.js';
 import { BattleSession, BattleState, BattleResult } from '../types/battle.js';
 import { Player } from '../types/player.js';
-import { Arena } from '../types/arena.js';
+import { Arena } from '../arena/Arena.js';
 import { GameCommand, CommandResult } from '../types/commands.js';
 import { ReplayData, TimestampedAction } from '../types/replay.js';
 import { BattleId, PlayerId, CardId } from '../types/common.js';
@@ -27,6 +27,8 @@ interface ActiveBattle {
   player1: Player;
   player2: Player;
   replayActions: TimestampedAction[];
+  player1NextCardIndex: number;
+  player2NextCardIndex: number;
 }
 
 /**
@@ -73,7 +75,9 @@ export class GameEngine {
       session,
       player1,
       player2,
-      replayActions: []
+      replayActions: [],
+      player1NextCardIndex: 4,
+      player2NextCardIndex: 4
     });
 
     return session;
@@ -96,7 +100,9 @@ export class GameEngine {
       battle.simulator,
       battle.player1,
       battle.player2,
-      battle.simulator.getArena()
+      battle.simulator.getArena(),
+      battle.player1NextCardIndex,
+      battle.player2NextCardIndex
     );
   }
 
@@ -241,6 +247,23 @@ export class GameEngine {
     const result = deploymentSystem.deployCard(playerId, card, position, arena);
 
     if (result.success && result.entityId) {
+      // Sync the newly spawned entity into the simulator's entity list
+      const spawnedEntity = deploymentSystem.getEntities().find(e => e.id === result.entityId);
+      if (spawnedEntity) {
+        battle.simulator.addEntity(spawnedEntity);
+      }
+
+      // Cycle the deployed card to the back of the hand
+      const isPlayer1 = playerId === battle.player1.id;
+      const deck = isPlayer1 ? battle.player1.activeDeck : battle.player2.activeDeck;
+      const nextIdx = isPlayer1 ? battle.player1NextCardIndex : battle.player2NextCardIndex;
+      // nextIdx points to the card that will replace the deployed one
+      if (isPlayer1) {
+        battle.player1NextCardIndex = (nextIdx + 1) % deck.length;
+      } else {
+        battle.player2NextCardIndex = (nextIdx + 1) % deck.length;
+      }
+
       return {
         success: true,
         stateUpdate: {
@@ -329,15 +352,17 @@ export class GameEngine {
     simulator: BattleSimulator,
     player1: Player,
     player2: Player,
-    arena: Arena
+    arena: Arena,
+    player1NextCardIndex: number = 4,
+    player2NextCardIndex: number = 4
   ): BattleState {
     const entities = simulator.getEntities();
 
     return {
       battleId: simulator.getBattleId(),
       players: [
-        this.createPlayerBattleState(player1, simulator, entities),
-        this.createPlayerBattleState(player2, simulator, entities)
+        this.createPlayerBattleState(player1, simulator, entities, player1NextCardIndex),
+        this.createPlayerBattleState(player2, simulator, entities, player2NextCardIndex)
       ],
       entities,
       timer: simulator.getTimer(),
@@ -353,18 +378,27 @@ export class GameEngine {
   private createPlayerBattleState(
     player: Player,
     simulator: BattleSimulator,
-    entities: Entity[]
+    entities: Entity[],
+    nextCardIndex: number
   ): any {
     const towers = entities.filter(
       e => e.type === EntityType.TOWER && e.owner === player.id
     ) as Tower[];
 
+    // Build hand: 4 cards starting from nextCardIndex - 4 (wrapping)
+    const deck = player.activeDeck;
+    const handStartIdx = ((nextCardIndex - 4) % deck.length + deck.length) % deck.length;
+    const hand: Card[] = [];
+    for (let i = 0; i < 4; i++) {
+      hand.push(deck[(handStartIdx + i) % deck.length]);
+    }
+
     return {
       playerId: player.id,
       elixir: simulator.getElixir(player.id),
       deck: player.activeDeck,
-      hand: player.activeDeck.slice(0, 4), // Simplified - should use card cycle
-      nextCardIndex: 4,
+      hand,
+      nextCardIndex,
       towers: {
         king: towers.find(t => t.towerType === TowerType.KING)!,
         princessLeft: towers.find(t => t.towerType === TowerType.PRINCESS_LEFT)!,

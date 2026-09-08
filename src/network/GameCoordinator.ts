@@ -15,7 +15,7 @@ import { GameEngine } from '../engine/GameEngine.js';
 import { ClientMessage, ServerMessage, StateUpdate, GameEvent } from '../types/commands.js';
 import { BattleId, PlayerId } from '../types/common.js';
 import { Player } from '../types/player.js';
-import { Arena } from '../types/arena.js';
+import { Arena } from '../arena/Arena.js';
 import { BattleSession } from '../types/battle.js';
 
 /**
@@ -81,10 +81,7 @@ export class GameCoordinator {
    * Set up WebSocket message handlers
    */
   private setupMessageHandlers(): void {
-    this.wsServer.onMessage((playerId: PlayerId, message: ClientMessage) => {
-      this.handleClientMessage(playerId, message);
-    });
-
+    // The coordinator handles connect/disconnect for battle session management
     this.wsServer.onConnect((playerId: PlayerId) => {
       this.handleClientReconnect(playerId);
     });
@@ -95,29 +92,24 @@ export class GameCoordinator {
   }
 
   /**
-   * Handle incoming client message
+   * Public method to handle a game command (called by GameServer)
    */
-  private handleClientMessage(playerId: PlayerId, message: ClientMessage): void {
-    switch (message.type) {
-      case 'GAME_COMMAND':
-        this.handleGameCommand(playerId, message.battleId, message.command);
-        break;
-      
-      case 'JOIN_MATCHMAKING':
-        // Matchmaking handled elsewhere
-        break;
-      
-      case 'LEAVE_MATCHMAKING':
-        // Matchmaking handled elsewhere
-        break;
-      
-      case 'LOAD_REPLAY':
-        // Replay handled elsewhere
-        break;
-      
-      default:
-        console.warn(`Unknown message type from player ${playerId}`);
-    }
+  public handleCommand(playerId: PlayerId, battleId: BattleId, command: any): void {
+    this.handleGameCommand(playerId, battleId, command);
+  }
+
+  /**
+   * Public method to handle player reconnection (called externally)
+   */
+  public handleReconnect(playerId: PlayerId): void {
+    this.handleClientReconnect(playerId);
+  }
+
+  /**
+   * Public method to handle player disconnection (called externally)
+   */
+  public handleDisconnect(playerId: PlayerId): void {
+    this.handleClientDisconnect(playerId);
   }
 
   /**
@@ -243,15 +235,14 @@ export class GameCoordinator {
     
     // Get battle state and declare forfeit
     const battleState = this.gameEngine.getBattleState(battleId);
-    battleState.winner = winnerId;
     
-    // Create battle result
+    // Create battle result conforming to BattleResult type
     const result = {
-      winnerId,
-      loserId: playerId,
-      reason: 'FORFEIT_DISCONNECT' as const,
+      battleId,
+      winner: winnerId,
+      loser: playerId,
       duration: battleState.timer,
-      towerCounts: {
+      towersDestroyed: {
         [winnerId]: this.countTowers(battleState, winnerId),
         [playerId]: this.countTowers(battleState, playerId)
       }
@@ -448,6 +439,8 @@ export class GameCoordinator {
       entities: battleState.entities,
       player1Elixir: battleState.players[0].elixir,
       player2Elixir: battleState.players[1].elixir,
+      player1Hand: battleState.players[0].hand,
+      player2Hand: battleState.players[1].hand,
       timer: battleState.timer,
       events: this.collectGameEvents(battleState)
     };

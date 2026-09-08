@@ -367,7 +367,7 @@ Each task builds incrementally on previous work, with checkpoints to validate fu
     - Show tower destruction animations
     - _Requirements: 14.1, 14.2, 14.5_
 
-- [~] 23. Implement Audio System
+- [x] 23. Implement Audio System
   - [x] 23.1 Create audio playback system
     - Load and play sound effects for card deployment
     - Play attack sounds for unit attacks
@@ -380,7 +380,7 @@ Each task builds incrementally on previous work, with checkpoints to validate fu
     - Allow independent adjustment of SFX and music volume
     - _Requirements: 19.5_
 
-- [~] 24. Integration and end-to-end wiring
+- [x] 24. Integration and end-to-end wiring
   - [x] 24.1 Wire client and server together
     - Connect client UI to network layer
     - Connect server network layer to GameEngine
@@ -399,7 +399,7 @@ Each task builds incrementally on previous work, with checkpoints to validate fu
     - Test chest earning → storage → opening → collection update
     - Test save → exit → load → verify state restoration
 
-- [ ] 25. Final checkpoint - Ensure all tests pass
+- [x] 25. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

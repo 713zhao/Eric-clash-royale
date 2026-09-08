@@ -78,9 +78,9 @@ export type BattleStartHandler = (battleState: BattleState) => void;
 export type BattleEndHandler = (result: BattleResult) => void;
 
 /**
- * Error handler callback
+ * Error handler callback - receives either a plain string message or a NetworkError object
  */
-export type ErrorHandler = (error: NetworkError) => void;
+export type ErrorHandler = (error: NetworkError | string) => void;
 
 /**
  * Connection state change handler callback
@@ -124,6 +124,7 @@ export class WebSocketClient {
   private playerDisconnectHandler?: PlayerDisconnectHandler;
   private playerReconnectHandler?: PlayerReconnectHandler;
   private battleStateSyncHandler?: BattleStateSyncHandler;
+  private playerConnectedHandler?: (playerId: PlayerId) => void;
 
   constructor(config: WebSocketClientConfig) {
     this.config = {
@@ -174,12 +175,13 @@ export class WebSocketClient {
   public disconnect(): void {
     this.clearReconnectTimeout();
     
+    // Set state to DISCONNECTED first to prevent handleClose from triggering reconnect
+    this.setConnectionState(ConnectionState.DISCONNECTED);
+
     if (this.socket) {
       this.socket.close();
       this.socket = null;
     }
-
-    this.setConnectionState(ConnectionState.DISCONNECTED);
   }
 
   /**
@@ -368,6 +370,10 @@ export class WebSocketClient {
     this.battleStateSyncHandler = handler;
   }
 
+  public onPlayerConnected(handler: (playerId: PlayerId) => void): void {
+    this.playerConnectedHandler = handler;
+  }
+
   /**
    * Set current player ID for prediction system
    */
@@ -431,7 +437,6 @@ export class WebSocketClient {
    */
   private handleOpen(): void {
     this.setConnectionState(ConnectionState.CONNECTED);
-    this.reconnectAttempt = 0;
     this.clearReconnectTimeout();
   }
 
@@ -667,10 +672,8 @@ export class WebSocketClient {
 
       case 'ERROR':
         if (this.errorHandler) {
-          this.errorHandler({
-            code: NetworkErrorCode.CONNECTION_LOST,
-            message: message.message
-          });
+          // Pass the plain message string for server-sent errors
+          this.errorHandler(message.message);
         }
         break;
 
@@ -694,6 +697,14 @@ export class WebSocketClient {
 
         if (this.battleStateSyncHandler) {
           this.battleStateSyncHandler(message.battleState);
+        }
+        break;
+
+      case 'PLAYER_CONNECTED':
+        // Server assigned us this ID — update our local player ID
+        this.currentPlayerId = message.playerId;
+        if (this.playerConnectedHandler) {
+          this.playerConnectedHandler(message.playerId);
         }
         break;
 

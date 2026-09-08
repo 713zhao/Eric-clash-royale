@@ -11,7 +11,7 @@ import { Player } from '../types/player.js';
 import { BattleSession } from '../types/battle.js';
 import { PlayerId, BattleId } from '../types/common.js';
 import { GameEngine } from '../engine/GameEngine.js';
-import { Arena } from '../types/arena.js';
+import { Arena } from '../arena/Arena.js';
 
 /**
  * Queue entry for a player searching for a match
@@ -149,7 +149,7 @@ export class MatchmakingSystem {
     const battleSession = this.gameEngine.initializeBattle(
       player1,
       player2,
-      arena || this.defaultArena
+      (arena || this.defaultArena) as Arena
     );
 
     return battleSession;

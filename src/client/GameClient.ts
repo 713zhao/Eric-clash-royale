@@ -104,6 +104,13 @@ export class GameClient {
    * Set up network event handlers
    */
   private setupNetworkHandlers(): void {
+    // Server tells us our assigned player ID on connect
+    this.wsClient.onPlayerConnected((assignedId) => {
+      this.config.playerId = assignedId;
+      this.wsClient.setPlayerId(assignedId);
+      console.log(`Server assigned player ID: ${assignedId}`);
+    });
+
     // Connection state changes
     this.wsClient.onConnectionStateChange((state) => {
       console.log(`Connection state: ${state}`);
@@ -129,7 +136,7 @@ export class GameClient {
     });
 
     // State updates
-    this.wsClient.onStateUpdate((update) => {
+    this.wsClient.onStateUpdate((_battleId, update) => {
       this.handleStateUpdate(update);
     });
 
@@ -140,9 +147,13 @@ export class GameClient {
     });
 
     // Errors
-    this.wsClient.onError((error: NetworkError) => {
-      console.error('Network error:', error);
-      this.handleNetworkError(error);
+    this.wsClient.onError((error) => {
+      if (typeof error === 'string') {
+        this.showUserMessage('Server Error', error, 'error');
+      } else {
+        console.error('Network error:', error);
+        this.handleNetworkError(error);
+      }
     });
 
     // Player disconnect/reconnect
@@ -265,8 +276,15 @@ export class GameClient {
     // Update battle state
     this.currentBattleState.entities = update.entities;
     this.currentBattleState.timer = update.timer;
-    this.currentBattleState.players[0].elixir = update.player1Elixir;
-    this.currentBattleState.players[1].elixir = update.player2Elixir;
+
+    // Update elixir and hand for each player by matching player ID
+    const p0 = this.currentBattleState.players[0];
+    const p1 = this.currentBattleState.players[1];
+
+    p0.elixir = update.player1Elixir;
+    if (update.player1Hand) p0.hand = update.player1Hand;
+    p1.elixir = update.player2Elixir;
+    if (update.player2Hand) p1.hand = update.player2Hand;
 
     // Process game events for effects and audio
     if (update.events) {
@@ -312,6 +330,20 @@ export class GameClient {
     // Log result
     const isWinner = result.winner === this.config.playerId;
     console.log('Battle ended:', isWinner ? 'Victory!' : 'Defeat', result);
+  }
+
+  /**
+   * Deploy a card from hand at a position
+   */
+  public deployCard(cardIndex: number, position: Vector2): void {
+    this.handleCardDeploy(cardIndex, position);
+  }
+
+  /**
+   * Forfeit current battle
+   */
+  public forfeitBattle(): void {
+    this.forfeit();
   }
 
   /**
@@ -431,20 +463,16 @@ export class GameClient {
       return;
     }
 
-    // Get player state
-    const playerState = this.currentBattleState.players.find(
-      p => p.playerId === this.config.playerId
-    );
-
-    if (!playerState) {
-      return;
-    }
-
     // Render battlefield
     this.renderer.render(this.currentBattleState);
 
-    // Render UI (simplified - actual UI rendering would be more complex)
-    // this.ui.render(...);
+    // Draw HUD overlay (elixir + timer)
+    const ctx = this.config.renderContext as any;
+    if (typeof ctx.drawHUD === 'function') {
+      const p = this.currentBattleState.players;
+      const myIdx = p[0].playerId === this.config.playerId ? 0 : 1;
+      ctx.drawHUD(p[myIdx].elixir, p[1 - myIdx].elixir, this.currentBattleState.timer);
+    }
 
     // Update effects
     this.effects.update(deltaTime);
@@ -455,6 +483,10 @@ export class GameClient {
    */
   public getState(): ClientState {
     return this.state;
+  }
+
+  public getPlayerId(): PlayerId {
+    return this.config.playerId;
   }
 
   /**

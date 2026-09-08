@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { WebSocketClient, ConnectionState } from './WebSocketClient.js';
+import { WebSocketClient, ConnectionState, NetworkError } from './WebSocketClient.js';
 import { ServerMessage, StateUpdate, GameCommand } from '../types/commands.js';
 import { BattleState, BattleResult } from '../types/battle.js';
 import { Card } from '../types/card.js';
@@ -410,9 +410,15 @@ describe('WebSocketClient', () => {
   });
 
   describe('Reconnection', () => {
-    it('should attempt reconnection on connection loss', async () => {
+    beforeEach(() => {
       vi.useFakeTimers();
+    });
 
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('should attempt reconnection on connection loss', async () => {
       const stateChanges: ConnectionState[] = [];
       client.onConnectionStateChange((state) => {
         stateChanges.push(state);
@@ -431,14 +437,10 @@ describe('WebSocketClient', () => {
       await vi.advanceTimersByTimeAsync(10);
 
       expect(stateChanges).toContain(ConnectionState.RECONNECTING);
-
-      vi.useRealTimers();
     });
 
     it('should give up after max reconnection attempts', async () => {
-      vi.useFakeTimers();
-
-      const errors: string[] = [];
+      const errors: (NetworkError | string)[] = [];
       client.onError((message) => {
         errors.push(message);
       });
@@ -446,30 +448,25 @@ describe('WebSocketClient', () => {
       client.connect();
       await vi.advanceTimersByTimeAsync(10);
 
-      // Simulate connection loss
+      // Simulate connection loss - triggers first reconnect attempt
       expect(mockSocket).not.toBeNull();
-      const firstSocket = mockSocket;
-      firstSocket!.simulateClose();
+      mockSocket!.simulateClose();
 
-      // Wait for reconnection state
-      await vi.advanceTimersByTimeAsync(10);
-
-      // Simulate failed reconnection attempts
+      // Simulate 3 reconnect cycles (reconnectAttempts = 3)
+      // Each cycle: reconnect fires, socket connects, then disconnects again
       for (let i = 0; i < 3; i++) {
-        await vi.advanceTimersByTimeAsync(110);
-        // Each reconnect creates a new socket that also fails
-        if (mockSocket && mockSocket !== firstSocket) {
-          mockSocket.simulateClose();
+        await vi.advanceTimersByTimeAsync(100); // reconnect delay fires
+        await vi.advanceTimersByTimeAsync(10);  // onopen fires
+        if (mockSocket) {
+          mockSocket.simulateClose(); // disconnect again
         }
       }
 
-      // Wait a bit more to ensure all reconnection attempts are exhausted
+      // After 3 reconnect attempts all failed, next attempt should give up
       await vi.advanceTimersByTimeAsync(200);
 
       expect(client.getConnectionState()).toBe(ConnectionState.DISCONNECTED);
       expect(errors.length).toBeGreaterThan(0);
-
-      vi.useRealTimers();
     });
   });
 

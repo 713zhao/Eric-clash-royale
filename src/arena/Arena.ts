@@ -54,7 +54,7 @@ export class Arena implements ArenaInterface {
 
   /**
    * Initialize symmetric tower positions for both players
-   * Player 1 is at the bottom, Player 2 is at the top
+   * Player 1 is at the bottom (small y), Player 2 is at the top (large y)
    */
   private initializeTowerPositions() {
     const { width, height } = this.dimensions;
@@ -73,24 +73,24 @@ export class Arena implements ArenaInterface {
       },
       player2: {
         king: { x: centerX, y: height - kingYOffset },
-        princessLeft: { x: centerX + princessXOffset, y: height - princessYOffset }, // Mirrored
-        princessRight: { x: centerX - princessXOffset, y: height - princessYOffset } // Mirrored
+        princessLeft: { x: centerX + princessXOffset, y: height - princessYOffset },
+        princessRight: { x: centerX - princessXOffset, y: height - princessYOffset }
       }
     };
   }
 
   /**
    * Initialize deployment zones for both players
-   * Initial zones are restricted to player's own half
+   * Player 1 deploys in bottom half (small y), Player 2 in top half (large y)
    */
   private initializeDeploymentZones(): { player1Zone: Zone; player2Zone: Zone } {
     const { width, height } = this.dimensions;
     const midY = height / 2;
     
-    // Initial deployment zones cover player's own half with some margin
     const marginX = width * 0.1;
     const marginY = height * 0.05;
 
+    // Player 1 zone: bottom half (small y values)
     const player1Zone: Zone = {
       minX: marginX,
       maxX: width - marginX,
@@ -98,6 +98,7 @@ export class Arena implements ArenaInterface {
       maxY: midY - marginY
     };
 
+    // Player 2 zone: top half (large y values)
     const player2Zone: Zone = {
       minX: marginX,
       maxX: width - marginX,

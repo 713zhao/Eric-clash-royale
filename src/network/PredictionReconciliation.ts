@@ -427,8 +427,8 @@ export class PredictionReconciliation {
     const toRemove: number[] = [];
 
     for (const [seq, pending] of this.pendingCommands) {
-      // If command was sent before this server update, consider it confirmed
-      if (pending.timestamp < serverTimestamp) {
+      // If command was sent before or at this server update, consider it confirmed
+      if (pending.timestamp <= serverTimestamp) {
         toRemove.push(seq);
       }
     }

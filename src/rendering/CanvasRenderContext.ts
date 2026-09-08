@@ -28,175 +28,174 @@ import { TowerType } from '../types/enums.js';
  * ```
  */
 export class CanvasRenderContext implements RenderContext {
-  private ctx: any; // CanvasRenderingContext2D in browser
-  private canvas: any; // HTMLCanvasElement in browser
+  private ctx: any;
+  private canvas: any;
+  private scaleX: number = 30; // 540px / 18 tiles
+  private scaleY: number = 15; // 480px / 32 tiles
 
-  constructor(canvas: any) { // HTMLCanvasElement in browser
+  constructor(canvas: any) {
     this.canvas = canvas;
     const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Failed to get 2D context from canvas');
-    }
+    if (!ctx) throw new Error('Failed to get 2D context from canvas');
     this.ctx = ctx;
   }
+
+  /** Convert tile X to pixel X */
+  private tx(x: number): number { return x * this.scaleX; }
+  /** Convert tile Y to pixel Y — flip so y=0 is at bottom of canvas */
+  private ty(y: number): number { return this.canvas.height - y * this.scaleY; }
+  /** Convert tile size to pixel size */
+  private ts(s: number): number { return s * Math.min(this.scaleX, this.scaleY); }
 
   clear(): void {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
   drawArena(arena: Arena): void {
-    // Draw arena background
+    // Green field background
     this.ctx.fillStyle = '#2d5016';
-    this.ctx.fillRect(0, 0, arena.dimensions.width, arena.dimensions.height);
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // Draw center line
-    this.ctx.strokeStyle = '#ffffff';
-    this.ctx.lineWidth = 2;
+    // River / center line
+    const midY = this.ty(arena.dimensions.height / 2);
+    this.ctx.fillStyle = '#1a6b8a';
+    this.ctx.fillRect(0, midY - 4, this.canvas.width, 8);
+
+    // Center divider line
+    this.ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    this.ctx.lineWidth = 1;
     this.ctx.beginPath();
-    this.ctx.moveTo(0, arena.dimensions.height / 2);
-    this.ctx.lineTo(arena.dimensions.width, arena.dimensions.height / 2);
+    this.ctx.moveTo(0, midY);
+    this.ctx.lineTo(this.canvas.width, midY);
     this.ctx.stroke();
   }
 
   drawBoundary(zone: Zone): void {
-    this.ctx.strokeStyle = '#ffcc00';
-    this.ctx.lineWidth = 2;
-    this.ctx.setLineDash([5, 5]);
+    this.ctx.strokeStyle = 'rgba(255,204,0,0.4)';
+    this.ctx.lineWidth = 1;
+    this.ctx.setLineDash([4, 4]);
     this.ctx.strokeRect(
-      zone.minX,
-      zone.minY,
-      zone.maxX - zone.minX,
-      zone.maxY - zone.minY
+      this.tx(zone.minX), this.ty(zone.minY),
+      this.tx(zone.maxX - zone.minX), this.ty(zone.maxY - zone.minY)
     );
     this.ctx.setLineDash([]);
   }
 
   drawTerrain(arena: Arena): void {
-    // Draw simple terrain elements (grass patches, etc.)
+    // Decorative grass patches
     this.ctx.fillStyle = '#3d6026';
-    
-    // Draw some decorative patches
-    const patchCount = 10;
-    for (let i = 0; i < patchCount; i++) {
-      const x = (arena.dimensions.width / patchCount) * i + 20;
-      const y = (i % 2 === 0) ? 100 : arena.dimensions.height - 100;
+    for (let i = 0; i < 6; i++) {
+      const x = this.tx(1 + i * 3);
+      const y = this.ty(2 + (i % 2) * 28);
       this.ctx.beginPath();
-      this.ctx.arc(x, y, 15, 0, Math.PI * 2);
+      this.ctx.arc(x, y, 8, 0, Math.PI * 2);
       this.ctx.fill();
     }
   }
 
   drawTower(tower: Tower, position: Vector2): void {
-    // Draw tower base
-    const size = tower.radius * 2;
-    
-    // Color based on tower type
-    let color: string;
-    switch (tower.towerType) {
-      case TowerType.KING:
-        color = '#8b4513';
-        break;
-      case TowerType.PRINCESS_LEFT:
-      case TowerType.PRINCESS_RIGHT:
-        color = '#a0522d';
-        break;
-      default:
-        color = '#808080';
-    }
+    const px = this.tx(position.x);
+    const py = this.ty(position.y);
+    const r = this.ts(tower.radius || 1.2);
+
+    // Tower base
+    let color = '#8b4513';
+    if (tower.towerType === TowerType.KING) color = tower.owner?.includes('bot') || tower.owner?.endsWith('2') ? '#8b0000' : '#00008b';
+    else color = tower.owner?.includes('bot') || tower.owner?.endsWith('2') ? '#cc2200' : '#0044cc';
 
     this.ctx.fillStyle = color;
-    this.ctx.fillRect(
-      position.x - size / 2,
-      position.y - size / 2,
-      size,
-      size
-    );
+    this.ctx.fillRect(px - r, py - r, r * 2, r * 2);
 
-    // Draw tower top (triangle)
-    this.ctx.fillStyle = '#654321';
-    this.ctx.beginPath();
-    this.ctx.moveTo(position.x, position.y - size / 2 - 10);
-    this.ctx.lineTo(position.x - size / 2, position.y - size / 2);
-    this.ctx.lineTo(position.x + size / 2, position.y - size / 2);
-    this.ctx.closePath();
-    this.ctx.fill();
+    // Battlements on top
+    this.ctx.fillStyle = tower.owner?.includes('bot') || tower.owner?.endsWith('2') ? '#ff4444' : '#4488ff';
+    for (let i = 0; i < 3; i++) {
+      this.ctx.fillRect(px - r + i * (r * 0.7), py - r - 5, r * 0.5, 5);
+    }
 
-    // Draw border
-    this.ctx.strokeStyle = '#000000';
-    this.ctx.lineWidth = 2;
-    this.ctx.strokeRect(
-      position.x - size / 2,
-      position.y - size / 2,
-      size,
-      size
-    );
+    // Border
+    this.ctx.strokeStyle = '#000';
+    this.ctx.lineWidth = 1;
+    this.ctx.strokeRect(px - r, py - r, r * 2, r * 2);
+
+    // Tower type label
+    this.ctx.fillStyle = '#fff';
+    this.ctx.font = `bold ${Math.max(8, r * 0.7)}px Arial`;
+    this.ctx.textAlign = 'center';
+    this.ctx.textBaseline = 'middle';
+    this.ctx.fillText(tower.towerType === TowerType.KING ? 'K' : 'P', px, py);
   }
 
   drawTroop(troop: Troop, position: Vector2): void {
-    // Draw troop as a circle
-    this.ctx.fillStyle = troop.owner === 'player1' ? '#4169e1' : '#dc143c';
+    const px = this.tx(position.x);
+    const py = this.ty(position.y);
+    const r = Math.max(6, this.ts(troop.radius || 0.5));
+
+    const isPlayer = !troop.owner?.includes('bot') && !troop.owner?.endsWith('2');
+    this.ctx.fillStyle = isPlayer ? '#4169e1' : '#dc143c';
     this.ctx.beginPath();
-    this.ctx.arc(position.x, position.y, troop.radius, 0, Math.PI * 2);
+    this.ctx.arc(px, py, r, 0, Math.PI * 2);
     this.ctx.fill();
 
-    // Draw border
-    this.ctx.strokeStyle = '#000000';
-    this.ctx.lineWidth = 1;
+    this.ctx.strokeStyle = '#fff';
+    this.ctx.lineWidth = 1.5;
     this.ctx.stroke();
   }
 
   drawBuilding(building: Building, position: Vector2): void {
-    // Draw building as a square
-    const size = building.radius * 2;
-    this.ctx.fillStyle = building.owner === 'player1' ? '#6495ed' : '#ff6347';
-    this.ctx.fillRect(
-      position.x - size / 2,
-      position.y - size / 2,
-      size,
-      size
-    );
+    const px = this.tx(position.x);
+    const py = this.ty(position.y);
+    const r = Math.max(8, this.ts(building.radius || 0.8));
 
-    // Draw border
-    this.ctx.strokeStyle = '#000000';
-    this.ctx.lineWidth = 1;
-    this.ctx.strokeRect(
-      position.x - size / 2,
-      position.y - size / 2,
-      size,
-      size
-    );
+    const isPlayer = !building.owner?.includes('bot') && !building.owner?.endsWith('2');
+    this.ctx.fillStyle = isPlayer ? '#6495ed' : '#ff6347';
+    this.ctx.fillRect(px - r, py - r, r * 2, r * 2);
+    this.ctx.strokeStyle = '#fff';
+    this.ctx.lineWidth = 1.5;
+    this.ctx.strokeRect(px - r, py - r, r * 2, r * 2);
   }
 
   drawHealthBar(position: Vector2, health: number, maxHealth: number, width: number): void {
-    const height = 4;
-    const healthPercentage = Math.max(0, Math.min(1, health / maxHealth));
+    const px = this.tx(position.x);
+    const py = this.ty(position.y);
+    const w = this.ts(width / 10); // width is in tile units roughly
+    const h = 4;
+    const pct = Math.max(0, Math.min(1, health / maxHealth));
 
-    // Draw background (red)
-    this.ctx.fillStyle = '#ff0000';
-    this.ctx.fillRect(
-      position.x - width / 2,
-      position.y,
-      width,
-      height
-    );
+    this.ctx.fillStyle = '#550000';
+    this.ctx.fillRect(px - w / 2, py, w, h);
+    this.ctx.fillStyle = pct > 0.5 ? '#00cc44' : pct > 0.25 ? '#ffaa00' : '#ff2200';
+    this.ctx.fillRect(px - w / 2, py, w * pct, h);
+    this.ctx.strokeStyle = '#000';
+    this.ctx.lineWidth = 0.5;
+    this.ctx.strokeRect(px - w / 2, py, w, h);
+  }
 
-    // Draw health (green)
-    this.ctx.fillStyle = '#00ff00';
-    this.ctx.fillRect(
-      position.x - width / 2,
-      position.y,
-      width * healthPercentage,
-      height
-    );
+  /** Draw elixir bar and timer overlay */
+  drawHUD(player1Elixir: number, player2Elixir: number, timer: number): void {
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const barH = 14;
 
-    // Draw border
-    this.ctx.strokeStyle = '#000000';
-    this.ctx.lineWidth = 1;
-    this.ctx.strokeRect(
-      position.x - width / 2,
-      position.y,
-      width,
-      height
-    );
+    // Player 1 elixir bar (bottom)
+    this.ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    this.ctx.fillRect(0, h - barH, w, barH);
+    this.ctx.fillStyle = '#cc44ff';
+    this.ctx.fillRect(0, h - barH, w * (player1Elixir / 10), barH);
+    this.ctx.fillStyle = '#fff';
+    this.ctx.font = 'bold 10px Arial';
+    this.ctx.textAlign = 'left';
+    this.ctx.textBaseline = 'middle';
+    this.ctx.fillText(`💧 ${Math.floor(player1Elixir)}/10`, 4, h - barH / 2);
+
+    // Timer (center top)
+    const mins = Math.floor(Math.max(0, timer) / 60);
+    const secs = Math.floor(Math.max(0, timer) % 60);
+    this.ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    this.ctx.fillRect(w / 2 - 28, 2, 56, 16);
+    this.ctx.fillStyle = timer <= 30 ? '#ff4444' : '#fff';
+    this.ctx.font = 'bold 12px Arial';
+    this.ctx.textAlign = 'center';
+    this.ctx.textBaseline = 'middle';
+    this.ctx.fillText(`${mins}:${secs.toString().padStart(2, '0')}`, w / 2, 10);
   }
 }

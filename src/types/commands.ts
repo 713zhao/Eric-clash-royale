@@ -40,6 +40,8 @@ export interface StateUpdate {
   entities: Entity[];
   player1Elixir: number;
   player2Elixir: number;
+  player1Hand?: import('./card.js').Card[];
+  player2Hand?: import('./card.js').Card[];
   timer: number;
   events: GameEvent[];
 }
@@ -57,6 +59,7 @@ export type ClientMessage =
  * Server to client messages
  */
 export type ServerMessage =
+  | { type: 'PLAYER_CONNECTED'; playerId: PlayerId }
   | { type: 'MATCHMAKING_STATUS'; status: 'SEARCHING' | 'FOUND' }
   | { type: 'BATTLE_START'; battleState: BattleState }
   | { type: 'STATE_UPDATE'; battleId: BattleId; update: StateUpdate }

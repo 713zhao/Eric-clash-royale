@@ -73,7 +73,7 @@ export class BattleSimulator {
     this.elixirManager.initialize(this.player1Id);
     this.elixirManager.initialize(this.player2Id);
     
-    this.deploymentSystem = new DeploymentSystem(this.elixirManager);
+    this.deploymentSystem = new DeploymentSystem(this.elixirManager, this.player1Id);
     this.combatSystem = new CombatSystem();
     this.targetingSystem = new TargetingSystem();
     this.pathFindingSystem = new PathFindingSystem();
@@ -175,6 +175,7 @@ export class BattleSimulator {
         const target = this.entities.find(e => e.id === entity.currentTarget);
         if (target && this.combatSystem.canAttack(entity, this.currentTime)) {
           this.combatSystem.executeAttack(entity, target);
+          this.combatSystem.recordAttack(entity.id, this.currentTime);
         }
       }
     }

@@ -125,6 +125,9 @@ export class WebSocketServer {
     if (this.connectHandler) {
       this.connectHandler(playerId);
     }
+
+    // Tell the client what ID the server assigned them
+    this.sendToClient(playerId, { type: 'PLAYER_CONNECTED', playerId });
   }
 
   /**
@@ -189,7 +192,7 @@ export class WebSocketServer {
     const connection = this.clients.get(playerId);
     
     if (!connection) {
-      console.warn(`Cannot send message: player ${playerId} not found`);
+      // Silently skip bot/virtual players with no socket
       return false;
     }
 
@@ -237,25 +240,20 @@ export class WebSocketServer {
    */
   public broadcastToPlayers(playerIds: PlayerId[], message: ServerMessage): void {
     const serialized = this.serializeMessage(message);
-    const failedPlayers: PlayerId[] = [];
     
     playerIds.forEach((playerId) => {
+      // Skip bot/virtual players that have no socket connection
+      if (!this.clients.has(playerId)) return;
+
       const connection = this.clients.get(playerId);
       if (connection && connection.socket.readyState === WebSocket.OPEN) {
         try {
           connection.socket.send(serialized);
         } catch (error) {
           console.error(`Failed to send to ${playerId}:`, error);
-          failedPlayers.push(playerId);
         }
-      } else {
-        failedPlayers.push(playerId);
       }
     });
-
-    if (failedPlayers.length > 0) {
-      console.warn(`Failed to broadcast to ${failedPlayers.length} players:`, failedPlayers);
-    }
   }
 
   /**

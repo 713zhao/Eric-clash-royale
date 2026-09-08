@@ -62,11 +62,13 @@ export class DeploymentSystem {
   private elixirManager: ElixirManager;
   private entities: Entity[];
   private entityIdCounter: number;
+  private player1Id: PlayerId;
 
-  constructor(elixirManager: ElixirManager) {
+  constructor(elixirManager: ElixirManager, player1Id: PlayerId = 'player1') {
     this.elixirManager = elixirManager;
     this.entities = [];
     this.entityIdCounter = 0;
+    this.player1Id = player1Id;
   }
 
   /**
@@ -236,8 +238,8 @@ export class DeploymentSystem {
    * @returns The deployment zone for the player
    */
   getDeploymentZone(playerId: PlayerId, arena: Arena): Zone {
-    return playerId === 'player1' 
-      ? arena.player1DeploymentZone 
+    return playerId === this.player1Id
+      ? arena.player1DeploymentZone
       : arena.player2DeploymentZone;
   }
 
@@ -296,12 +298,12 @@ export class DeploymentSystem {
       type: this.cardTypeToEntityType(card.type),
       owner: playerId,
       position: { ...position },
-      health: card.stats.health || 0,
-      maxHealth: card.stats.health || 0,
+      health: card.stats.health || 500,
+      maxHealth: card.stats.health || 500,
       radius: 1,
-      damage: card.stats.damage || 0,
-      attackSpeed: card.stats.attackSpeed || 0,
-      range: card.stats.range || 0,
+      damage: card.stats.damage || 50,
+      attackSpeed: card.stats.attackSpeed || 1,
+      range: card.stats.range || 1.5,
       targetType: card.stats.targetType || EntityType.TROOP as any,
       currentTarget: null,
       isAlive: true,
@@ -317,6 +319,17 @@ export class DeploymentSystem {
         remainingLifetime: card.stats.lifetime || 60
       };
       return building;
+    }
+
+    // Add movementSpeed for troops so they can move
+    if (card.type === CardType.TROOP) {
+      return {
+        ...baseEntity,
+        type: EntityType.TROOP,
+        movementSpeed: card.stats.movementSpeed || 1.5,
+        currentPath: [],
+        targetingPriority: card.stats.targetType || 'NEAREST'
+      } as any;
     }
 
     return baseEntity;

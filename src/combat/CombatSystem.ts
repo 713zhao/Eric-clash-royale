@@ -19,6 +19,7 @@ export interface AttackResult {
 
 export class CombatSystem {
   private entities: Map<EntityId, Entity> = new Map();
+  private lastAttackTime: Map<EntityId, number> = new Map();
 
   /**
    * Register an entity with the combat system
@@ -32,6 +33,7 @@ export class CombatSystem {
    */
   unregisterEntity(entityId: EntityId): void {
     this.entities.delete(entityId);
+    this.lastAttackTime.delete(entityId);
   }
 
   /**
@@ -125,13 +127,17 @@ export class CombatSystem {
    * Check if attacker can attack (based on attack speed timing)
    */
   canAttack(attacker: Entity, currentTime: number): boolean {
-    // Calculate time since last attack
-    const timeSinceSpawn = currentTime - attacker.spawnTime;
-    const attackInterval = 1000 / attacker.attackSpeed; // Convert attacks per second to milliseconds
+    const attackInterval = 1000 / attacker.attackSpeed; // ms between attacks
+    const last = this.lastAttackTime.get(attacker.id);
+    if (last === undefined) return true; // never attacked yet
+    return (currentTime - last) >= attackInterval;
+  }
 
-    // Check if enough time has passed for next attack
-    // This is a simplified version - in a full implementation, we'd track last attack time
-    return timeSinceSpawn >= attackInterval;
+  /**
+   * Record that an entity just attacked
+   */
+  recordAttack(entityId: EntityId, currentTime: number): void {
+    this.lastAttackTime.set(entityId, currentTime);
   }
 
   /**
